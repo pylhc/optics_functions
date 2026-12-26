@@ -89,6 +89,8 @@ def calculate_rdts(
 
             if conj_rdt in df_res:
                 df_res[rdt] = np.conjugate(df_res[conj_rdt])
+                if hamiltionian_terms:
+                    df_res[f2h(rdt)] = np.conjugate(df_res[f2h(conj_rdt)])
             else:
                 with timeit(f"calculating {rdt}", print_fun=LOG.debug):
                     n = j + k + l + m

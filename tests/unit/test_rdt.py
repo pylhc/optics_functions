@@ -140,6 +140,24 @@ def test_real_terms_and_hamiltonians():
 
 
 @pytest.mark.basic
+@pytest.mark.parametrize("complex_columns", [True, False])
+@pytest.mark.parametrize("loop_phases", [True, False])
+def test_conjugate_hamiltonian_terms(complex_columns, loop_phases):
+    df = prepare_twiss_dataframe(df_twiss=get_df(n=7))
+    df.loc["3", "K2L"] = 1
+    options = {
+        "complex_columns": complex_columns,
+        "loop_phases": loop_phases,
+        "hamiltionian_terms": True,
+    }
+
+    direct = calculate_rdts(df, rdts=["F0120"], **options)
+    paired = calculate_rdts(df, rdts=["F1002", "F0120"], **options)
+
+    pd.testing.assert_frame_equal(paired[direct.columns], direct)
+
+
+@pytest.mark.basic
 def test_rdts_save_memory():
     rng = np.random.default_rng(2047294792)
     n = 10
