@@ -178,7 +178,8 @@ def test_prepare_twiss_dataframe():
             assert not any(df[col])
 
     for plane in PLANES:
-        assert all(df[plane] == (df_twiss[plane] + df_errors[f"{DELTA_ORBIT}{plane}"]))
+        # magnet displacement: the beam passes at (orbit - displacement) in the magnet frame
+        assert all(df[plane] == (df_twiss[plane] - df_errors[f"{DELTA_ORBIT}{plane}"]))
 
     assert df.headers == df_twiss.headers
     assert not df.isna().any().any()
@@ -225,6 +226,28 @@ def test_prepare_twiss_dataframe_outer():
 
     assert df.headers == df_twiss_1.headers
     assert not df.isna().any().any()
+
+
+@pytest.mark.basic
+@pytest.mark.parametrize("join", ("inner", "outer"))
+@pytest.mark.parametrize("beam4", (False, True))
+def test_prepare_twiss_dataframe_magnet_following_orbit(join, beam4):
+    """A magnet displaced onto the closed orbit is centered on the beam."""
+    index = ["A", "B"]
+    df_twiss = tfs.TfsDataFrame({S: [0.0, 1.0], X: [1e-3, -2e-3], Y: [3e-3, 0.0]}, index=index)
+    df_errors = tfs.TfsDataFrame(
+        {
+            S: [0.0, 1.0],
+            f"{DELTA_ORBIT}{X}": [1e-3, 0.0],
+            f"{DELTA_ORBIT}{Y}": [3e-3, 5e-4],
+            "K1L": 0.0,
+        },
+        index=index,
+    )
+    df = prepare_twiss_dataframe(df_twiss, df_errors, invert_signs_madx=beam4, join=join)
+    assert (df.loc["A", [X, Y]] == 0).all()
+    assert df.loc["B", X] == (2e-3 if beam4 else -2e-3)
+    assert df.loc["B", Y] == -5e-4
 
 
 @pytest.mark.extended

@@ -212,6 +212,37 @@ def test_rdts_normal_octupole_to_sextupole_feeddown():
 
 
 @pytest.mark.basic
+@pytest.mark.parametrize("orbit, displacement", ((3e-4, 0.0), (0.0, 1e-3), (3e-4, 1e-3)))
+def test_rdts_feeddown_from_displaced_sextupole(orbit, displacement):
+    """A sextupole displaced by dy, with the orbit at y, acts as skew quadrupole K2L * (y - dy)."""
+    k2l = 2.0
+    index = ["A", "B", "C"]
+    df_twiss = tfs.TfsDataFrame(
+        {
+            S: [0.0, 1.0, 2.0],
+            "BETX": [10.0, 20.0, 15.0],
+            "BETY": [12.0, 8.0, 30.0],
+            "MUX": [0.0, 0.1, 0.2],
+            "MUY": [0.0, 0.07, 0.25],
+            "X": 0.0,
+            "Y": orbit,
+            "K2L": [0.0, k2l, 0.0],
+        },
+        index=index,
+        headers={"Q1": 0.31, "Q2": 0.32},
+    )
+    df_errors = tfs.TfsDataFrame({S: [0.0, 1.0, 2.0], "DY": [0.0, displacement, 0.0]}, index=index)
+    df_misaligned = prepare_twiss_dataframe(df_twiss, df_errors)
+    res = calculate_rdts(df_misaligned, rdts=["F1001", "F1010"], feeddown=1)
+
+    # K2L * (x + iy) = K1L + i * K1SL
+    df_skew = df_twiss.assign(X=0.0, Y=0.0, K2L=0.0, K1SL=[0.0, k2l * (orbit - displacement), 0.0])
+    ref = calculate_rdts(prepare_twiss_dataframe(df_skew), rdts=["F1001", "F1010"])
+    assert (ref.abs() > 0).all().all()
+    np.testing.assert_allclose(res.to_numpy(), ref.to_numpy(), rtol=1e-12)
+
+
+@pytest.mark.basic
 def test_rdts_normal_dodecapole_to_octupole_feeddown():
     df = get_df(n=7)
     df = prepare_twiss_dataframe(df_twiss=df)
