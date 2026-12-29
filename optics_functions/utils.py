@@ -37,7 +37,9 @@ def prepare_twiss_dataframe(
 
     - Adapt Beam 4 signs.
     - Add missing K(S)L and orbit columns.
-    - Merge optics and error dataframes (add values).
+    - Merge optics and error dataframes: field errors are added, while the magnet
+      misalignments (DX, DY) are subtracted from the closed orbit. The resulting X and Y
+      are the orbit relative to the magnetic center, as needed for feed-down.
 
     Args:
         df_twiss (TfsDataFrame): Twiss-optics DataFrame.
@@ -82,6 +84,8 @@ def prepare_twiss_dataframe(
     df_twiss = add_missing_columns(df_twiss, k_columns + list(PLANES))
     df_errors = add_missing_columns(df_errors, k_columns + [f"{D}{X}", f"{D}{Y}"])
     df_errors = df_errors.rename(columns={f"{D}{p}": p for p in PLANES})
+    # DX and DY displace the magnet, so the beam is offset by the opposite amount within it
+    df_errors[orbit_columns] = -df_errors[orbit_columns]
 
     add_columns = k_columns + orbit_columns
     df.loc[:, add_columns] = df_twiss[add_columns] + df_errors[add_columns]
